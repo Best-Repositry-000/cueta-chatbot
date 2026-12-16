@@ -1,7 +1,9 @@
 import {UserService} from './users.service';
-import { Controller, Post, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, UseInterceptors } from '@nestjs/common';
+import { responseInterceptor } from '../middleware/responseInterceptor';
 
-@Controller('users')
+@Controller('users') 
+@UseInterceptors(responseInterceptor) 
 export class UserController {
     constructor(private readonly userService: UserService) {}
 

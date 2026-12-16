@@ -1,61 +1,52 @@
-import {Body, Controller, Delete, Get, Param, Patch, Post, ParseIntPipe, } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseInterceptors } from '@nestjs/common';
 import { ConversationService } from './conversations.service';
 import { Conversations } from './conversations.entity';
 import { Message } from './message.entity';
-
-@Controller('conversations')
-export class ConversationController {
-    constructor(
-        private readonly conversationService: ConversationService,
-    ) {}
-
-    @Post()
-    createConversation(@Body() conversation: Conversations): Promise<string> {
-        return this.conversationService.createConversation(conversation);
-    }
-
-    @Get('getall')
-    getConversations(): Promise<Conversations[]> {
-import { Controller, Get, Post, Body, Param, Patch, Delete } from '@nestjs/common';
-import { ConversationService } from './conversations.service';
-import type { Conversation, Message } from './conversation.interface'
+import { responseInterceptor } from '../middleware/responseInterceptor';
 
 @Controller('v1/conversations')
+@UseInterceptors(responseInterceptor)
 export class ConversationController {
-    constructor(private readonly conversationService: ConversationService) {};
+    constructor(private readonly conversationService: ConversationService) { }
 
     @Post()
-    createConversation(@Body() conversation: Conversation){
-        return this.conversationService.createConversation(conversation);
+    async createConversation(@Body() conversation: Conversations) {
+        return this.conversationService.createConversation;
     }
 
     @Get()
-    getConversations(): Conversation[]{
+    async getConversations(): Promise<Conversations[]> {
         return this.conversationService.getConversations();
     }
 
     @Get(':userId')
-    getConversationsByUserId(@Param('userId') userId: number): Conversation[] | undefined {
-        return this.conversationService.getConversationByUserId(userId);
+    async getConversationsByUserId(@Param('userId') userId: number): Promise<Conversations[] | undefined> {
+        return this.conversationService.getConversationsByUserId(userId);
     }
 
     @Patch(':Id')
-    patchConversation(@Param('Id') conversationId: number, @Body() updatedConversation: Partial<Conversation>): Conversation | undefined {
+    async patchConversation(
+        @Param('Id') conversationId: number,
+        @Body() updatedConversation: Partial<Conversations>,
+    ): Promise<Conversations | undefined> {
         return this.conversationService.patchConversation(conversationId, updatedConversation);
     }
 
     @Delete(':Id')
-    deleteConversation(@Param('Id') conversationId: number): boolean {
+    async deleteConversation(@Param('Id') conversationId: number): Promise<boolean> {
         return this.conversationService.deleteConversation(conversationId);
     }
 
     @Post(':conversationId/messages')
-    addMessage(@Param('conversationId') conversationId: number, @Body() message: Message): Message | undefined {
+    async addMessage(
+        @Param('conversationId') conversationId: number,
+        @Body() message: Message,
+    ): Promise<Message | undefined> {
         return this.conversationService.addMessage(conversationId, message);
     }
 
     @Get(':conversationId/messages')
-    getMessagesByConversationId(@Param('conversationId') conversationId: number): Message[] | undefined {
+    async getMessagesByConversationId(@Param('conversationId') conversationId: number): Promise<Message[] | undefined> {
         return this.conversationService.getMessagesByConversationId(conversationId);
     }
 }

@@ -1,57 +1,77 @@
-import { Message, Conversation } from './conversation.interface';
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Conversations } from './conversations.entity';
+import { Message } from './message.entity';
 
 @Injectable()
 export class ConversationService {
-    private messagesRepo: Message[] = [];
-    private conversationsRepo: Conversation[] = [];
+    constructor(
+        @InjectRepository(Conversations)
+        private readonly conversationsRepository: Repository<Conversations>,
+        @InjectRepository(Message)
+        private readonly messagesRepository: Repository<Message>,
+    ) {}
 
-    createConversation(conversation: Conversation): string {
-        this.conversationsRepo.push(conversation);
+    async createConversation(conversation: Partial<Conversations>): Promise<string> {
+        const newConversation = this.conversationsRepository.create(conversation);
+        await this.conversationsRepository.save(newConversation);
         return 'Conversation created successfully';
     }
 
-    getConversations() : Conversation[]{
-        return this.conversationsRepo;
+    async getConversations(): Promise<Conversations[]> {
+        return this.conversationsRepository.find({});
     }
 
-    getConversationByUserId(userId: number): Conversation[] | undefined {
-        return this.conversationsRepo.filter(conversation => conversation.userId === userId);
+    async getConversationsByUserId(userId: number): Promise<Conversations[]> {
+        return this.conversationsRepository.find({
+            where: { user: { id: userId } }
+        });
     }
 
-    patchConversation(conversationId: number, updatedConversation: Partial<Conversation>): Conversation | undefined {
-        const index = this.conversationsRepo.findIndex(conversation => conversation.id === conversationId);
-        if (index === -1) {
-            return undefined;
+    async patchConversation(
+        conversationId: number,
+        updatedConversation: Partial<Conversations>,
+    ): Promise<Conversations> {
+        const conversation = await this.conversationsRepository.findOne({
+            where: { id: conversationId },
+        });
+        if (!conversation) {
+            throw new Error('Conversation not found');
         }
-        this.conversationsRepo[index] = { ...this.conversationsRepo[index], ...updatedConversation };
-        return this.conversationsRepo[index];
+        Object.assign(conversation, updatedConversation);
+        return this.conversationsRepository.save(conversation);
     }
 
-    deleteConversation(conversationId: number): boolean {
-        const index = this.conversationsRepo.findIndex(conversation => conversation.id === conversationId);
-        if (index === -1){
-            return false;
+    async deleteConversation(conversationId: number): Promise<boolean> {
+        const result = await this.conversationsRepository.delete(conversationId);
+        if (!result.affected) {
+            throw new Error('Conversation not found');
         }
-        this.conversationsRepo.splice(index, 1);
         return true;
     }
 
-    addMessage(conversationId: number, message: Message): Message | undefined {
-        const conversation = this.conversationsRepo.find(conversation => conversation.id === conversationId);
+    async addMessage(conversationId: number, message: Partial<Message>): Promise<Message> {
+        const conversation = await this.conversationsRepository.findOne({
+            where: { id: conversationId },
+        });
         if (!conversation) {
-            return undefined;
+            throw new Error('Conversation not found');
         }
-        conversation.messages.push(message);
-        this.messagesRepo.push(message);
-        return message;
+        const newMessage = this.messagesRepository.create({ ...message, conversation });
+        return this.messagesRepository.save(newMessage);
     }
 
-    getMessagesByConversationId(conversationId: number): Message[] | undefined {
-        const conversation = this.conversationsRepo.find(conversation => conversation.id === conversationId);
+    async getMessagesByConversationId(conversationId: number): Promise<Message[]> {
+        const conversation = await this.conversationsRepository.findOne({
+            where: { id: conversationId },
+        });
         if (!conversation) {
-            return undefined; 
+            throw new Error('Conversation not found');
         }
-        return conversation.messages;
+        return this.messagesRepository.find({
+            where: { conversation: { id: conversationId } },
+            order: { id: 'ASC' },
+        });
     }
 }
